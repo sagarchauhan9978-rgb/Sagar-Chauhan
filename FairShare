@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FairShare - Roommate Expenses</title>
+
+<!-- PWA / App-like Meta Tags -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FairShare">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js"></script>
+
+<!-- PDF Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<!-- Font Awesome for Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<!-- Styles -->
+<style>
+body{font-family:'Arial',sans-serif;margin:0;padding:0;color:#222;background:#f4f7fa;text-align:center;}
+header{background:#4CAF50;color:white;padding:12px;font-size:24px;font-weight:bold;letter-spacing:1px;display:flex;align-items:center;justify-content:center;}
+header svg{height:50px;width:50px;margin-right:10px;}
+.container{max-width:1000px;margin:15px auto;padding:20px;background:white;border-radius:12px;box-shadow:0 4px 15px rgba(0,0,0,0.1);}
+h2{margin-top:0;font-weight:bold;color:#444;display:flex;align-items:center;justify-content:center;gap:8px;}
+form input,form select,form button{padding:10px;margin:5px;border-radius:8px;border:1px solid #ccc;font-size:16px;font-weight:bold;transition:all 0.3s ease;}
+form button{background:#4CAF50;color:white;border:none;cursor:pointer;}
+form button:hover{background:#45a049;}
+table{width:100%;border-collapse: collapse;margin-top:20px;transition:all 0.3s ease;}
+th,td{border:1px solid #ddd;padding:12px;text-align:center;font-weight:bold;transition:all 0.3s ease;}
+th{background:#4CAF50;color:white;}
+.btn-export{margin-top:15px;background:#2196F3;color:white;padding:12px 18px;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;transition:0.3s;}
+.btn-export:hover{background:#1976D2;}
+.inline-btn{margin-left:5px;background:#FF9800;padding:8px 12px;font-size:14px;transition:0.3s;cursor:pointer;}
+.inline-btn:hover{background:#e68a00;}
+.filter-section{margin:15px 0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;}
+.filter-section select,.filter-section input{width:auto;}
+.in-entry{background:#d4edda;transition:all 0.3s ease;}
+.out-entry{background:#f8d7da;transition:all 0.3s ease;}
+.fade-in{animation:fadeIn 0.5s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px);}to{opacity:1;transform:translateY(0);}}
+.edit-btn,.delete-btn{cursor:pointer;padding:6px 10px;margin:0 2px;border-radius:6px;border:none;font-weight:bold;transition:all 0.3s ease;}
+.edit-btn{background:#FFC107;color:white;} .edit-btn:hover{background:#e0a800;}
+.delete-btn{background:#F44336;color:white;} .delete-btn:hover{background:#d32f2f;}
+</style>
+</head>
+<body>
+
+<header>
+<!-- Embed your SVG icon -->
+<svg width="50" height="50" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4CAF50;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2196F3;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="200" ry="200" fill="url(#grad1)" />
+  <circle cx="512" cy="360" r="120" fill="white" />
+  <circle cx="360" cy="600" r="100" fill="white" />
+  <circle cx="664" cy="600" r="100" fill="white" />
+  <text x="512" y="880" font-family="Arial, Helvetica, sans-serif" font-size="120" fill="white" text-anchor="middle">FairShare</text>
+</svg>
+FairShare
+</header>
+
+<div class="container" id="expense-container">
+
+<h2><i class="fas fa-book"></i> Books</h2>
+<select id="bookSelect"></select>
+<button class="inline-btn" onclick="addBook()">➕ Add Book</button>
+<button class="inline-btn" onclick="editBook()">✏️ Edit Book</button>
+<button class="inline-btn" onclick="deleteBook()">🗑 Delete Book</button>
+
+<h2><i class="fas fa-plus-circle"></i> Add Expense</h2>
+<form id="expense-form">
+  <input type="number" id="amount" placeholder="Amount" required>
+  <select id="type"><option value="in">Cash IN</option><option value="out">Cash OUT</option></select>
+  <select id="category"></select>
+  <button type="button" class="inline-btn" onclick="addCategory()">➕ Add Category</button>
+  <button type="button" class="inline-btn" onclick="editCategory()">✏️ Edit Category</button>
+  <button type="button" class="inline-btn" onclick="deleteCategory()">🗑 Delete Category</button>
+  <select id="roommate"></select>
+  <button type="button" class="inline-btn" onclick="addRoommate()">➕ Add Roommate</button>
+  <button type="button" class="inline-btn" onclick="editRoommate()">✏️ Edit Roommate</button>
+  <button type="button" class="inline-btn" onclick="deleteRoommate()">🗑 Delete Roommate</button>
+  <select id="paymentMode"><option value="Cash">Cash</option><option value="Online">Online</option></select>
+  <button type="submit" id="saveBtn"><i class="fas fa-save"></i> Save Expense</button>
+</form>
+
+<h2><i class="fas fa-filter"></i> Filters</h2>
+<div class="filter-section">
+  <input type="date" id="filterStartDate">
+  <input type="date" id="filterEndDate">
+  <select id="filterType"><option value="">All Types</option><option value="in">Cash IN</option><option value="out">Cash OUT</option></select>
+  <select id="filterRoommate"><option value="">All Roommates</option></select>
+  <select id="filterCategory"><option value="">All Categories</option></select>
+  <select id="filterPayment"><option value="">All Payment Modes</option><option value="Cash">Cash</option><option value="Online">Online</option></select>
+  <button onclick="applyFilters()">Apply</button>
+</div>
+
+<h2><i class="fas fa-list"></i> Expense Records</h2>
+<table id="expense-table">
+<thead>
+<tr>
+<th>Date & Time</th><th>Amount</th><th>Type</th><th>Category</th><th>Roommate</th><th>Payment Mode</th><th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<button class="btn-export" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> Export PDF</button>
+</div>
+
+<script>
+// ------------------ Firebase Config ------------------
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+  projectId: "YOUR_PROJECT_ID",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ------------------ App Data ------------------
+let data = {
+  books: [],
+  categories: ["Rent","Groceries","Food","Internet"],
+  roommates: ["You","Roommate1"],
+  currentBook: null
+};
+let editingEntryId = null;
+
+// ------------------ Render Functions ------------------
+const bookSelect=document.getElementById("bookSelect");
+const categorySelect=document.getElementById("category");
+const roommateSelect=document.getElementById("roommate");
+const filterRoommate=document.getElementById("filterRoommate");
+const filterCategory=document.getElementById("filterCategory");
+const saveBtn=document.getElementById("saveBtn");
+
+function renderBooks(){ bookSelect.innerHTML=""; data.books.forEach(b=>{ let o=document.createElement("option"); o.value=b.name; o.textContent=b.name; bookSelect.appendChild(o); }); if(data.currentBook) bookSelect.value=data.currentBook; }
+
+function renderCategories(){ categorySelect.innerHTML=""; filterCategory.innerHTML="<option value=''>All Categories</option>"; data.categories.forEach(c=>{ let o=document.createElement("option"); o.value=c; o.textContent=c; categorySelect.appendChild(o); let f=document.createElement("option"); f.value=c; f.textContent=c; filterCategory.appendChild(f); }); }
+
+function renderRoommates(){ roommateSelect.innerHTML=""; filterRoommate.innerHTML="<option value=''>All Roommates</option>"; data.roommates.forEach(r=>{ let o=document.createElement("option"); o.value=r; o.textContent=r; roommateSelect.appendChild(o); let f=document.createElement("option"); f.value=r; f.textContent=r; filterRoommate.appendChild(f); }); }
+
+function getCurrentBook(){ return data.books.find(b=>b.name===data.currentBook); }
+
+function renderTable(entries=null){ 
+  const tbody=document.querySelector("#expense-table tbody"); tbody.innerHTML="";
+  if(!getCurrentBook()) return;
+  entries = entries || getCurrentBook().entries || [];
+  entries.forEach((e,i)=>{
+    const tr=document.createElement("tr"); tr.className=e.type==="in"?"in-entry fade-in":"out-entry fade-in";
+    tr.innerHTML=`<td>${e.dateTime}</td><td>₹${e.amount}</td><td>${e.type.toUpperCase()}</td><td>${e.category}</td><td>${e.roommate}</td><td>${e.paymentMode}</td>
+    <td><button class="edit-btn" onclick="editEntry('${e.id}')">✏️</button><button class="delete-btn" onclick="deleteEntry('${e.id}')">🗑</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ------------------ Firebase Functions ------------------
+function saveDataToFirebase(bookName){
+  if(!bookName) return;
+  db.ref('books/'+bookName).set(getCurrentBook());
+}
+
+// Listen for realtime updates
+db.ref('books').on('value', snapshot=>{
+  const fbData = snapshot.val();
+  if(fbData){
+    data.books = Object.values(fbData);
+    data.currentBook = data.currentBook || data.books[0].name;
+    renderBooks(); renderCategories(); renderRoommates(); renderTable();
+  }
+});
+
+// ------------------ CRUD Functions (simplified) ------------------
+function addBook(){ const name=prompt("Book name:"); if(name&&!data.books.find(b=>b.name===name)){data.books.push({name,entries:[]}); data.currentBook=name; saveDataToFirebase(name); renderBooks(); renderTable();} }
+
+function editBook(){ if(!data.currentBook) return alert("Select a book"); const newName=prompt("Rename Book:",data.currentBook); if(newName){ let book=getCurrentBook(); book.name=newName; data.currentBook=newName; saveDataToFirebase(newName); renderBooks(); renderTable(); } }
+
+function deleteBook(){ if(!data.currentBook) return alert("Select a book"); if(confirm("Delete this book and all its entries?")){ data.books=data.books.filter(b=>b.name!==data.currentBook); db.ref('books/'+data.currentBook).remove(); data.currentBook=data.books[0]?.name || null; renderBooks(); renderTable(); } }
+
+function addCategory(){ const c=prompt("Category name:"); if(c&&!data.categories.includes(c)){data.categories.push(c); renderCategories(); } }
+
+function editCategory(){ const oldC=categorySelect.value; const newC=prompt("Rename category:",oldC); if(newC){ data.categories=data.categories.map(c=>c===oldC?newC:c); renderCategories(); } }
+
+function deleteCategory(){ const c=categorySelect.value; if(confirm("Delete category?")){ data.categories=data.categories.filter(cat=>cat!==c); renderCategories(); } }
+
+function addRoommate(){ const r=prompt("Roommate name:"); if(r&&!data.roommates.includes(r)){data.roommates.push(r); renderRoommates(); } }
+
+function editRoommate(){ const r=roommateSelect.value; const newR=prompt("Rename roommate:",r); if(newR){ data.roommates=data.roommates.map(rr=>rr===r?newR:rr); renderRoommates(); } }
+
+function deleteRoommate(){ const r=roommateSelect.value; if(confirm("Delete roommate?")){ data.roommates=data.roommates.filter(rr=>rr!==r); renderRoommates(); } }
+
+// ------------------ Expense Entry Functions ------------------
+document.getElementById("expense-form").addEventListener("submit", function(e){
+  e.preventDefault();
+  const amount=document.getElementById("amount").value;
+  const type=document.getElementById("type").value;
+  const category=document.getElementById("category").value;
+  const roommate=document.getElementById("roommate").value;
+  const paymentMode=document.getElementById("paymentMode").value;
+  const dateTime=new Date().toLocaleString();
+  const book=getCurrentBook();
+  if(!book) return alert("Select a book first");
+  if(editingEntryId){
+    const entry=book.entries.find(en=>en.id===editingEntryId);
+    Object.assign(entry,{amount,type,category,roommate,paymentMode,dateTime});
+    editingEntryId=null;
+  }else{
+    const id='id'+Date.now();
+    book.entries.push({id,amount,type,category,roommate,paymentMode,dateTime});
+  }
+  saveDataToFirebase(book.name);
+  renderTable();
+  this.reset();
+});
+
+function editEntry(id){ const entry=getCurrentBook().entries.find(e=>e.id===id); if(entry){document.getElementById("amount").value=entry.amount; document.getElementById("type").value=entry.type; document.getElementById("category").value=entry.category; document.getElementById("roommate").value=entry.roommate; document.getElementById("paymentMode").value=entry.paymentMode; editingEntryId=id; } }
+
+function deleteEntry(id){ if(confirm("Delete this entry?")){ const book=getCurrentBook(); book.entries=book.entries.filter(e=>e.id!==id); saveDataToFirebase(book.name); renderTable(); } }
+
+// ------------------ Filters ------------------
+function applyFilters(){
+  let entries=getCurrentBook().entries || [];
+  const start=document.getElementById("filterStartDate").value;
+  const end=document.getElementById("filterEndDate").value;
+  const type=document.getElementById("filterType").value;
+  const room=document.getElementById("filterRoommate").value;
+  const cat=document.getElementById("filterCategory").value;
+  const pay=document.getElementById("filterPayment").value;
+
+  if(start) entries=entries.filter(e=>new Date(e.dateTime)>=new Date(start));
+  if(end) entries=entries.filter(e=>new Date(e.dateTime)<=new Date(end));
+  if(type) entries=entries.filter(e=>e.type===type);
+  if(room) entries=entries.filter(e=>e.roommate===room);
+  if(cat) entries=entries.filter(e=>e.category===cat);
+  if(pay) entries=entries.filter(e=>e.paymentMode===pay);
+  renderTable(entries);
+}
+
+// ------------------ Export PDF ------------------
+function exportPDF(){
+  const element=document.getElementById("expense-container");
+  html2pdf().set({margin:0.5,filename:`${data.currentBook || 'Book'}.pdf`}).from(element).save();
+}
+</script>
+</body>
+</html>
